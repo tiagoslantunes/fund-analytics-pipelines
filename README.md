@@ -1,129 +1,57 @@
-
 # Fund Analytics Pipelines
 
-A production-ready Python toolkit containing **two modular, path-agnostic data pipelines** for fund analytics:
+<p align="center">
+  <strong>Two configurable workflows for operational fund analytics.</strong><br>
+  Consolidate daily reports or analyse monthly client-fund behavior without hard-coded paths.
+</p>
 
-1. **WAR REPORT** – Daily XLSX → consolidated analytics  
-2. **CLIENT FUNDS LIFE CYCLE** – Monthly CSV → multi-sheet Excel + CSV exports
+<p align="center">
+  <a href="https://www.python.org/"><img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white"></a>
+  <a href="https://github.com/tiagoslantunes/fund-analytics-pipelines/actions/workflows/quality.yml"><img alt="Quality checks" src="https://github.com/tiagoslantunes/fund-analytics-pipelines/actions/workflows/quality.yml/badge.svg"></a>
+  <img alt="Outputs" src="https://img.shields.io/badge/outputs-Excel%20%7C%20CSV-217346?logo=microsoftexcel&logoColor=white">
+</p>
 
-All inputs/outputs are configured via **CLI flags** or **environment variables** — no hard-coded paths.
+The repository exposes both workflows through one command-line interface. Inputs and outputs are configured with CLI flags or environment variables, which makes the pipelines portable across local, scheduled, and reporting environments.
 
----
+> The code is a generic portfolio example. Validate schemas, controls, and governance requirements before using it with operational or confidential data.
 
-## 📌 Overview
+## Workflows
 
-### 1) WAR REPORT Pipeline
-Purpose: Aggregate and analyse daily “WAR” Excel reports.
-
-**Process flow:**
-```mermaid
-flowchart LR
-    A[Daily XLSX Files] --> B[Read & Clean Data]
-    B --> C[Date Filter & Normalise Columns]
-    C --> D[Consolidated Dataset]
-    D --> E[Outliers by Fund & Day]
-    D --> F[Stats & Rankings]
-    D --> G[Correlation Analysis]
-    D -->|Optional| H[Per-Fund Evolution]
-    D -->|Optional| I[ARIMA Forecasts]
-    E & F & G & H & I --> J[Excel Report]
-````
-
-**Key features:**
-
-* Reads multiple Excel files from an input folder (configurable `glob` pattern)
-* Consolidates, cleans, and normalises data
-* Detects **outliers**:
-
-  * By fund
-  * By day
-* Computes **per-fund statistics & rankings**
-* Builds **correlation analysis**:
-
-  * Full correlation matrix
-  * Pairwise correlations
-  * Best positive/negative partner per fund
-  * “Top N” correlation table
-* **Optional**:
-
-  * Per-fund **evolution sheets**
-  * **ARIMA** time-series forecasts
-
----
-
-### 2) CLIENT FUNDS LIFE CYCLE Pipeline
-
-Purpose: Analyse the behaviour of clients across funds over time.
-
-**Process flow:**
+| Workflow | Input | Main analysis | Output |
+|---|---|---|---|
+| WAR report | Daily Excel files | Consolidation, outliers, rankings, correlations, optional ARIMA | Multi-sheet Excel workbook |
+| Client life cycle | Monthly CSV snapshot | Movements, churn, retention, profiles, fund transitions | Excel workbook and per-sheet CSVs |
 
 ```mermaid
 flowchart LR
-    A[Monthly CSV Snapshot] --> B[Load & Clean Data]
-    B --> C["Tag Movements (Buy/Sell/etc.)"]
-    C --> D[KPIs & Metrics]
-    D --> E[Funds per Client / Clients per Fund]
-    D --> F[Fund Combinations]
-    D --> G[Churn Analysis]
-    D --> H[Acquisition & Retention]
-    D --> I[Client Profiles]
-    D --> J[Flows/Transitions]
-    E & F & G & H & I & J --> K[Excel with Multiple Sheets]
-    E & F & G & H & I & J --> L[CSV per Sheet]
+    A[Source files] --> B[Validate and normalize]
+    B --> C{Workflow}
+    C -->|WAR| D[Outliers and rankings]
+    C -->|Life cycle| E[Churn and transitions]
+    D --> F[Excel report]
+    E --> G[Excel and CSV outputs]
 ```
 
-**Key features:**
+## Project structure
 
-* Tags **movements** (`buy`, `sell`, `increase`, `reduce`, `keep`) with a **November “first snapshot” rule**
-* Computes **KPIs**:
+| Path | Purpose |
+|---|---|
+| [`pipelines.py`](pipelines.py) | CLI, transformations, analytics, and exports |
+| [`requirements.txt`](requirements.txt) | Runtime dependencies |
+| [`.env.example`](.env.example) | Optional environment-based configuration |
+| [`tests/`](tests) | Lightweight helper tests |
 
-  * Funds per client
-  * Clients per fund (overall & per month)
-* Generates **combinations** of funds per client
-* Calculates **churn**:
+## Quick start
 
-  * Global churn by month
-  * Churn per fund per month
-* Tracks **acquisition & retention**:
+```bash
+git clone https://github.com/tiagoslantunes/fund-analytics-pipelines.git
+cd fund-analytics-pipelines
+python -m venv .venv
+python -m pip install -r requirements.txt
+python pipelines.py --help
+```
 
-  * New clients (global & per fund)
-  * Retention rate per fund per month
-* Builds **client profiles** (recency, frequency, quantity, inactivity, churn months)
-* Maps **flows/transitions** between funds month-to-month
-* **Exports**:
-
-  * One Excel workbook (many sheets)
-  * Individual CSV per sheet (Power BI-ready)
-
----
-
-## 📦 Installation
-
-### Requirements
-
-* **Python**: 3.10 or newer
-* **Dependencies**:
-
-  ```bash
-  pip install -r requirements.txt
-  ```
-
-  Example `requirements.txt`:
-
-  ```txt
-  pandas>=2.0
-  numpy>=1.25
-  openpyxl>=3.1
-  statsmodels>=0.14   # only needed for ARIMA forecasts
-  ```
-
----
-
-## 🚀 Usage
-
-The script is called `pipelines.py` and has **two subcommands**: `war` and `life`.
-
-### 1. WAR REPORT
+### WAR report
 
 ```bash
 python pipelines.py war \
@@ -131,28 +59,21 @@ python pipelines.py war \
   --output ./out/war \
   --start 2024-01-02 \
   --end 2024-06-30 \
-  --glob "*.xlsx" \
-  --usecols "A:I" \
-  --skiprows 10 \
+  --glob "*.xlsx"
+```
+
+Optional flags can generate per-fund evolution sheets and ARIMA forecasts:
+
+```bash
+python pipelines.py war \
+  --input ./data/war_input \
+  --output ./out/war \
   --evolution-funds "Fund A" "Fund B" \
   --arima-funds "Fund A" \
   --arima-horizon 15
 ```
 
-**Important flags:**
-
-* `--input` / `--output`: input/output directories
-* `--start` / `--end`: analysis period (YYYY-MM-DD)
-* `--glob`: filename pattern
-* `--usecols`: Excel read range
-* `--skiprows`: rows to skip when reading
-* `--evolution-funds`: funds to include in “Evolution\_” sheets
-* `--arima-funds`: funds to forecast
-* `--arima-horizon`: business days to forecast
-
----
-
-### 2. LIFE CYCLE
+### Client life cycle
 
 ```bash
 python pipelines.py life \
@@ -162,59 +83,39 @@ python pipelines.py life \
   --first-month-known 2023-11-30
 ```
 
-**Important flags:**
+## Configuration
 
-* `--csv` / `--output`: input CSV path and output folder
-* `--excel-name`: name of the output Excel
-* `--first-month-known`: first month snapshot for November rule
+Flags take precedence over environment variables.
 
----
+| Variable | Purpose |
+|---|---|
+| `WAR_INPUT_DIR` | Folder containing daily WAR workbooks |
+| `WAR_OUTPUT_DIR` | WAR report destination |
+| `LIFE_INPUT_CSV` | Monthly client-fund CSV |
+| `LIFE_OUTPUT_DIR` | Life-cycle output folder |
+| `LOG_LEVEL` | Logging level, such as `INFO` or `DEBUG` |
 
-## ⚙️ Environment Variables
+Copy `.env.example` if you want a documented local configuration. The script reads operating-system environment variables; load the file through your shell or scheduler.
 
-Instead of CLI flags, you can set environment variables:
+## Outputs
 
-| Variable          | Purpose                     | Example                   |
-| ----------------- | --------------------------- | ------------------------- |
-| `WAR_INPUT_DIR`   | WAR input directory         | `./data/war_input`        |
-| `WAR_OUTPUT_DIR`  | WAR output directory        | `./out/war`               |
-| `LIFE_INPUT_CSV`  | LIFE CYCLE CSV path         | `./data/life/data.csv`    |
-| `LIFE_OUTPUT_DIR` | LIFE CYCLE output directory | `./out/life`              |
-| `LOG_LEVEL`       | Logging level               | `DEBUG`, `INFO` (default) |
+The WAR workbook includes the consolidated dataset, fund/day outliers, descriptive statistics, rankings, a full correlation matrix, pairwise summaries, and optional forecast/evolution sheets.
 
-Example:
+The life-cycle workflow produces monthly KPIs, client/fund counts, combinations, churn, acquisition, retention, client profiles, and transition matrices. Each table is written to the workbook and to a Power BI-friendly CSV.
+
+## Quality checks
 
 ```bash
-export WAR_INPUT_DIR=./data/war_input
-export WAR_OUTPUT_DIR=./out/war
-export LOG_LEVEL=DEBUG
-python pipelines.py war
+python -m unittest discover -s tests -v
+python -m compileall -q pipelines.py tests
 ```
 
----
+The GitHub workflow also installs the declared dependencies and verifies that the CLI loads successfully.
 
-## 📂 Outputs
+## Author
 
-**WAR REPORT**
+Tiago Antunes
 
-* `Dados_Concatenados` sheet
-* Outlier sheets: `Outliers_Fundo`, `Outliers_Dia`
-* Stats & rankings: `Estatisticas`, `Rankings`
-* Correlations: `Matriz_Correlacao_Completa`, `Correlacoes_Completas`, `Resumo_por_Fundo`, `Top_Correlacoes`
-* Optional: `Evolution_*`, `Forecast_*`
+## License
 
-**LIFE CYCLE**
-
-* Multi-sheet Excel (`Funds_Life.xlsx` by default)
-* One CSV per sheet in `csv/` subfolder
-
----
-
-## 🛠 Troubleshooting
-
-* **Empty output**: Check date filters (`--start`, `--end`) match your data.
-* **Missing columns**: Ensure input file headers match expected formats.
-* **ARIMA not running**: Install `statsmodels` (`pip install statsmodels`).
-* **Excel locked**: Close the file before running the script.
-
----
+The original code and documentation are shared for portfolio viewing under an all-rights-reserved notice. See [LICENSE](LICENSE).
