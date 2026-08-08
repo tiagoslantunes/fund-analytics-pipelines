@@ -1,19 +1,31 @@
+<div align="center">
+
 # Fund Analytics Pipelines
 
-<p align="center">
-  <strong>Two configurable workflows for operational fund analytics.</strong><br>
-  Consolidate daily reports or analyse monthly client-fund behavior without hard-coded paths.
-</p>
+**Two configurable workflows for operational fund analytics.**
+Consolidate daily reports or analyse monthly client-fund behaviour without hard-coded paths.
 
-<p align="center">
-  <a href="https://www.python.org/"><img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white"></a>
-  <a href="https://github.com/tiagoslantunes/fund-analytics-pipelines/actions/workflows/quality.yml"><img alt="Quality checks" src="https://github.com/tiagoslantunes/fund-analytics-pipelines/actions/workflows/quality.yml/badge.svg"></a>
-  <img alt="Outputs" src="https://img.shields.io/badge/outputs-Excel%20%7C%20CSV-217346?logo=microsoftexcel&logoColor=white">
-</p>
+[![Quality checks](https://github.com/tiagoslantunes/fund-analytics-pipelines/actions/workflows/quality.yml/badge.svg)](https://github.com/tiagoslantunes/fund-analytics-pipelines/actions/workflows/quality.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![pandas](https://img.shields.io/badge/pandas-data_layer-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
+[![Outputs](https://img.shields.io/badge/outputs-Excel_|_CSV-217346?logo=microsoftexcel&logoColor=white)](#outputs)
+[![License: MIT](https://img.shields.io/badge/license-MIT-3DA639)](LICENSE)
+
+</div>
 
 The repository exposes both workflows through one command-line interface. Inputs and outputs are configured with CLI flags or environment variables, which makes the pipelines portable across local, scheduled, and reporting environments.
 
-> The code is a generic portfolio example. Validate schemas, controls, and governance requirements before using it with operational or confidential data.
+> [!NOTE]
+> The code is a generic portfolio example. Validate schemas, controls, and governance
+> requirements before using it with operational or confidential data.
+
+## Highlights
+
+- One CLI for two independent workflows: daily WAR reporting and monthly client life cycle.
+- Zero hard-coded paths — every input and output is a flag or an environment variable.
+- Outlier detection, rankings, correlation analysis, and optional ARIMA forecasts.
+- Churn, retention, acquisition, client profiles, and fund transition matrices.
+- Every table exported both to a multi-sheet workbook and to Power BI-friendly CSVs.
 
 ## Workflows
 
@@ -103,14 +115,24 @@ The WAR workbook includes the consolidated dataset, fund/day outliers, descripti
 
 The life-cycle workflow produces monthly KPIs, client/fund counts, combinations, churn, acquisition, retention, client profiles, and transition matrices. Each table is written to the workbook and to a Power BI-friendly CSV.
 
+## Limitations
+
+- Input schemas are assumed, not enforced: column names are validated but types and business
+  meaning are not.
+- ARIMA forecasts are illustrative; no model selection, diagnostics, or backtesting is run.
+- Excel is the delivery format, which caps the practical volume at spreadsheet-sized outputs.
+- No incremental state — every run recomputes the full period from the source files.
+
 ## Quality checks
 
-```bash
-python -m unittest discover -s tests -v
-python -m compileall -q pipelines.py tests
-```
+Every push runs [`quality.yml`](.github/workflows/quality.yml) on GitHub Actions: dependency
+install, a syntax check, a CLI smoke test, and the test suite. To run the same checks locally:
 
-The GitHub workflow also installs the declared dependencies and verifies that the CLI loads successfully.
+```bash
+python -m compileall -q pipelines.py tests
+python pipelines.py --help
+python -m unittest discover -s tests -v
+```
 
 ## Author
 
@@ -118,4 +140,4 @@ Tiago Antunes
 
 ## License
 
-The original code and documentation are shared for portfolio viewing under an all-rights-reserved notice. See [LICENSE](LICENSE).
+Released under the [MIT License](LICENSE).
