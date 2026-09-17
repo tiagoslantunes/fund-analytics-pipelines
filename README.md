@@ -19,13 +19,19 @@ The repository exposes both workflows through one command-line interface. Inputs
 > The code is a generic portfolio example. Validate schemas, controls, and governance
 > requirements before using it with operational or confidential data.
 
+## Start here
+
+Start with the [workflow comparison](#workflows), then use `python pipelines.py --help`
+to explore the CLI after installing dependencies. [tests/](tests) contains small helper checks;
+full reports require your own input files in the schemas below.
+
 ## Highlights
 
 - One CLI for two independent workflows: daily WAR reporting and monthly client life cycle.
 - Zero hard-coded paths — every input and output is a flag or an environment variable.
 - Outlier detection, rankings, correlation analysis, and optional ARIMA forecasts.
 - Churn, retention, acquisition, client profiles, and fund transition matrices.
-- Every table exported both to a multi-sheet workbook and to Power BI-friendly CSVs.
+- WAR reports exported to Excel; life-cycle tables exported to Excel and Power BI-friendly CSVs.
 
 ## Workflows
 
@@ -59,6 +65,8 @@ flowchart LR
 git clone https://github.com/tiagoslantunes/fund-analytics-pipelines.git
 cd fund-analytics-pipelines
 python -m venv .venv
+# macOS/Linux: source .venv/bin/activate
+# PowerShell: .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python pipelines.py --help
 ```
@@ -94,6 +102,13 @@ python pipelines.py life \
   --excel-name Funds_Life.xlsx \
   --first-month-known 2023-11-30
 ```
+
+### Life-cycle input schema
+
+The CSV must contain `fecha_contenido` (date in `YYYYMMDD` format), `des_produto`
+(fund name), `nr_unidades` (units), and `nuc` (numeric client identifier).
+Rows with invalid dates, units, or identifiers are dropped, and duplicate
+client/fund/date rows are aggregated. Use synthetic identifiers when sharing examples.
 
 ## Configuration
 
