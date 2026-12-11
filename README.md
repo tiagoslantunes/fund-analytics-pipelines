@@ -1,158 +1,74 @@
-<div align="center">
+# Fund analytics pipelines
 
-# Fund Analytics Pipelines
+Two pandas workflows behind one command-line script, [`pipelines.py`](pipelines.py):
 
-**Two configurable workflows for operational fund analytics.**
-Consolidate daily reports or analyse monthly client-fund behaviour without hard-coded paths.
+- `war` consolidates daily fund Excel reports over a date range into one workbook with outliers, descriptive statistics, rankings and correlations between funds, plus optional per-fund evolution sheets and short ARIMA forecasts.
+- `life` takes monthly snapshots of client holdings per fund and produces client life-cycle tables: monthly KPIs, entries and exits, churn, acquisition, retention, client profiles and fund-to-fund transition matrices.
 
-[![Quality checks](https://github.com/tiagoslantunes/fund-analytics-pipelines/actions/workflows/quality.yml/badge.svg)](https://github.com/tiagoslantunes/fund-analytics-pipelines/actions/workflows/quality.yml)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![pandas](https://img.shields.io/badge/pandas-data_layer-150458?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
-[![Outputs](https://img.shields.io/badge/outputs-Excel_|_CSV-217346?logo=microsoftexcel&logoColor=white)](#outputs)
-[![License: MIT](https://img.shields.io/badge/license-MIT-3DA639)](LICENSE)
+Input and output paths come from flags or environment variables, not from the code. No data is included; you supply files in the formats below. It is a generic example, so check the schemas and your own data-governance rules before running it on real client data.
 
-</div>
-
-The repository exposes both workflows through one command-line interface. Inputs and outputs are configured with CLI flags or environment variables, which makes the pipelines portable across local, scheduled, and reporting environments.
-
-> [!NOTE]
-> The code is a generic portfolio example. Validate schemas, controls, and governance
-> requirements before using it with operational or confidential data.
-
-## Start here
-
-Start with the [workflow comparison](#workflows), then use `python pipelines.py --help`
-to explore the CLI after installing dependencies. [tests/](tests) contains small helper checks;
-full reports require your own input files in the schemas below.
-
-## Highlights
-
-- One CLI for two independent workflows: daily WAR reporting and monthly client life cycle.
-- Zero hard-coded paths — every input and output is a flag or an environment variable.
-- Outlier detection, rankings, correlation analysis, and optional ARIMA forecasts.
-- Churn, retention, acquisition, client profiles, and fund transition matrices.
-- WAR reports exported to Excel; life-cycle tables exported to Excel and Power BI-friendly CSVs.
-
-## Workflows
-
-| Workflow | Input | Main analysis | Output |
-|---|---|---|---|
-| WAR report | Daily Excel files | Consolidation, outliers, rankings, correlations, optional ARIMA | Multi-sheet Excel workbook |
-| Client life cycle | Monthly CSV snapshot | Movements, churn, retention, profiles, fund transitions | Excel workbook and per-sheet CSVs |
-
-```mermaid
-flowchart LR
-    A[Source files] --> B[Validate and normalize]
-    B --> C{Workflow}
-    C -->|WAR| D[Outliers and rankings]
-    C -->|Life cycle| E[Churn and transitions]
-    D --> F[Excel report]
-    E --> G[Excel and CSV outputs]
-```
-
-## Project structure
-
-| Path | Purpose |
-|---|---|
-| [`pipelines.py`](pipelines.py) | CLI, transformations, analytics, and exports |
-| [`requirements.txt`](requirements.txt) | Runtime dependencies |
-| [`.env.example`](.env.example) | Optional environment-based configuration |
-| [`tests/`](tests) | Lightweight helper tests |
-
-## Quick start
+## Setup
 
 ```bash
-git clone https://github.com/tiagoslantunes/fund-analytics-pipelines.git
-cd fund-analytics-pipelines
-python -m venv .venv
-# macOS/Linux: source .venv/bin/activate
-# PowerShell: .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+pip install -r requirements.txt
 python pipelines.py --help
 ```
 
-### WAR report
+## WAR report
 
 ```bash
-python pipelines.py war \
-  --input ./data/war_input \
-  --output ./out/war \
-  --start 2024-01-02 \
-  --end 2024-06-30 \
-  --glob "*.xlsx"
+python pipelines.py war --input ./data/war_input --output ./out/war --start 2024-01-02 --end 2024-06-30
 ```
 
-Optional flags can generate per-fund evolution sheets and ARIMA forecasts:
+Each daily `.xlsx` is read from columns A to I after skipping the first 10 rows (change this with `--usecols` and `--skiprows`). It needs a date column, `Fecha Operación` (`YYYYMMDD` or an Excel date), and a fund-name column, `NOMBRE`; it also uses `Patrimonio`, `COM`, `VEN` and `%` when present. If the same fund and date appear in more than one file, the last one wins.
+
+The workbook holds the consolidated data, outliers by fund and by day (more than two standard deviations from the mean of `%`), descriptive statistics, rankings, the full correlation matrix and pairwise summaries.
+
+Optional sheets:
 
 ```bash
-python pipelines.py war \
-  --input ./data/war_input \
-  --output ./out/war \
-  --evolution-funds "Fund A" "Fund B" \
-  --arima-funds "Fund A" \
-  --arima-horizon 15
+python pipelines.py war --input ./data/war_input --output ./out/war \
+  --evolution-funds "Fund A" "Fund B" --arima-funds "Fund A" --arima-horizon 15
 ```
 
-### Client life cycle
+The forecast is an ARIMA(1,1,1) on `Patrimonio`, fitted with statsmodels, over the given number of business days. It is illustrative only: there is no order selection, diagnostics or backtest.
+
+## Client life cycle
 
 ```bash
-python pipelines.py life \
-  --csv ./data/life/data.csv \
-  --output ./out/life \
-  --excel-name Funds_Life.xlsx \
-  --first-month-known 2023-11-30
+python pipelines.py life --csv ./data/life/data.csv --output ./out/life --first-month-known 2023-11-30
 ```
 
-### Life-cycle input schema
+The CSV needs four columns: `fecha_contenido` (date as `YYYYMMDD`), `des_produto` (fund name), `nr_unidades` (units held) and `nuc` (numeric client ID). Rows with an invalid date, unit count or ID are dropped, and duplicate client/fund/date rows are summed. Use synthetic client IDs if you share examples.
 
-The CSV must contain `fecha_contenido` (date in `YYYYMMDD` format), `des_produto`
-(fund name), `nr_unidades` (units), and `nuc` (numeric client identifier).
-Rows with invalid dates, units, or identifiers are dropped, and duplicate
-client/fund/date rows are aggregated. Use synthetic identifiers when sharing examples.
+`--first-month-known` is the first snapshot month. A holding first seen in that month has no earlier history, so the script decides whether it counts as a purchase by looking at the following months.
+
+Every table is written to one Excel workbook (`--excel-name`, default `Funds_Life.xlsx`) and to its own CSV for Power BI.
 
 ## Configuration
 
-Flags take precedence over environment variables.
+Flags override these environment variables. [.env.example](.env.example) lists them with their defaults; the script only reads the process environment, so load that file through your shell or scheduler.
 
-| Variable | Purpose |
+| Variable | Used for |
 |---|---|
-| `WAR_INPUT_DIR` | Folder containing daily WAR workbooks |
-| `WAR_OUTPUT_DIR` | WAR report destination |
-| `LIFE_INPUT_CSV` | Monthly client-fund CSV |
-| `LIFE_OUTPUT_DIR` | Life-cycle output folder |
+| `WAR_INPUT_DIR`, `WAR_OUTPUT_DIR` | WAR input and output folders |
+| `LIFE_INPUT_CSV`, `LIFE_OUTPUT_DIR` | Life-cycle input CSV and output folder |
 | `LOG_LEVEL` | Logging level, such as `INFO` or `DEBUG` |
-
-Copy `.env.example` if you want a documented local configuration. The script reads operating-system environment variables; load the file through your shell or scheduler.
-
-## Outputs
-
-The WAR workbook includes the consolidated dataset, fund/day outliers, descriptive statistics, rankings, a full correlation matrix, pairwise summaries, and optional forecast/evolution sheets.
-
-The life-cycle workflow produces monthly KPIs, client/fund counts, combinations, churn, acquisition, retention, client profiles, and transition matrices. Each table is written to the workbook and to a Power BI-friendly CSV.
 
 ## Limitations
 
-- Input schemas are assumed, not enforced: column names are validated but types and business
-  meaning are not.
-- ARIMA forecasts are illustrative; no model selection, diagnostics, or backtesting is run.
-- Excel is the delivery format, which caps the practical volume at spreadsheet-sized outputs.
-- No incremental state — every run recomputes the full period from the source files.
+- Input formats are assumed. Missing key columns make the run fail or skip the file, but values are only coerced to numbers and their business meaning is not checked.
+- Output goes to Excel, which limits it to spreadsheet-sized data.
+- There is no incremental state: every run recomputes the whole period.
 
-## Quality checks
+## Tests
 
-Every push runs [`quality.yml`](.github/workflows/quality.yml) on GitHub Actions: dependency
-install, a syntax check, a CLI smoke test, and the test suite. To run the same checks locally:
+CI ([quality.yml](.github/workflows/quality.yml)) installs the dependencies, compiles the code, runs `python pipelines.py --help` and the helper tests:
 
 ```bash
-python -m compileall -q pipelines.py tests
-python pipelines.py --help
 python -m unittest discover -s tests -v
 ```
 
-## Author
+## Licence
 
-Tiago Antunes
-
-## License
-
-Released under the [MIT License](LICENSE).
+[MIT](LICENSE).
